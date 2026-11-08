@@ -10,7 +10,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3105647405628544652, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
       propertyPath: m_Name
-      value: Goal_Block_White
+      value: Button_Block_White
       objectReference: {fileID: 0}
     - target: {fileID: 6375183109071030055, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
       propertyPath: m_LocalPosition.x
@@ -55,6 +55,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 2986046524286051290, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
+    - {fileID: 8113858478676169844, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 6375183109071030055, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
       insertIndex: -1

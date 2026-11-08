@@ -1,0 +1,295 @@
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace Puzzle3D
+{
+    [DisallowMultipleComponent]
+    public sealed class DevCommandConsole : MonoBehaviour
+    {
+        const float PanelHeight = 150f;
+        const float FontSize = 22f;
+
+        static readonly Color PanelColor = new Color(0.04f, 0.06f, 0.09f, 0.94f);
+        static readonly Color FieldColor = new Color(0.1f, 0.14f, 0.2f, 1f);
+        static readonly Color ButtonColor = new Color(0.12f, 0.42f, 0.68f, 1f);
+        static readonly Color ResetButtonColor = new Color(0.55f, 0.24f, 0.16f, 1f);
+        static readonly Color TextColor = new Color(0.94f, 0.97f, 1f, 1f);
+        static readonly string[] KoreanFontFamilies =
+        {
+            "Malgun Gothic",
+            "Apple SD Gothic Neo",
+            "Noto Sans CJK KR",
+            "Arial Unicode MS",
+            "Arial"
+        };
+
+        [SerializeField] PuzzleSession _session;
+
+        TMP_FontAsset _font;
+        bool _ownsFont;
+        TMP_InputField _input;
+        TextMeshProUGUI _statusText;
+        TextMeshProUGUI _countText;
+        string _appliedStatus;
+
+        void Awake()
+        {
+            if (_session == null)
+            {
+                _session = GetComponent<PuzzleSession>();
+            }
+
+            CreateFont();
+            EnsureEventSystem();
+            BuildInterface();
+        }
+
+        void Update()
+        {
+            if (_session == null || _countText == null)
+            {
+                return;
+            }
+
+            _countText.text = $"명령 {_session.CommandCount}  {_session.ElapsedSeconds:0.0}초\n실패 {_session.FailureCount}";
+            if (_session.Status != _appliedStatus)
+            {
+                _appliedStatus = _session.Status;
+                _statusText.text = _session.Status;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (_ownsFont && _font != null)
+            {
+                Destroy(_font);
+            }
+        }
+
+        public void SubmitText(string text)
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            _session.SubmitText(text);
+            if (_input != null && GameCommandText.TryParse(text, out _))
+            {
+                _input.SetTextWithoutNotify(string.Empty);
+            }
+        }
+
+        void CreateFont()
+        {
+            for (int i = 0; i < KoreanFontFamilies.Length; i++)
+            {
+                _font = TMP_FontAsset.CreateFontAsset(KoreanFontFamilies[i], "Regular", 90);
+                if (_font != null)
+                {
+                    break;
+                }
+            }
+
+            if (_font == null)
+            {
+                _font = TMP_Settings.defaultFontAsset;
+                return;
+            }
+
+            _font.atlasPopulationMode = AtlasPopulationMode.Dynamic;
+            _font.name = "Puzzle3D_DevCommandFont";
+            _ownsFont = true;
+        }
+
+        void EnsureEventSystem()
+        {
+            if (EventSystem.current != null)
+            {
+                return;
+            }
+
+            var eventSystemObject = new GameObject("Dev Command EventSystem");
+            eventSystemObject.transform.SetParent(transform, false);
+            eventSystemObject.AddComponent<EventSystem>();
+            InputSystemUIInputModule inputModule = eventSystemObject.AddComponent<InputSystemUIInputModule>();
+            inputModule.AssignDefaultActions();
+        }
+
+        void BuildInterface()
+        {
+            var canvasObject = new GameObject(
+                "Dev Command Canvas",
+                typeof(RectTransform),
+                typeof(Canvas),
+                typeof(CanvasScaler),
+                typeof(GraphicRaycaster));
+            canvasObject.transform.SetParent(transform, false);
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280f, 720f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            _countText = CreateText(
+                canvasObject.transform,
+                "명령 0",
+                new Vector2(1f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(-280f, -80f),
+                new Vector2(-16f, -12f),
+                TextAlignmentOptions.TopRight);
+
+            RectTransform panel = CreateRect(
+                "Panel",
+                canvasObject.transform,
+                new Vector2(0f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(0f, 0f),
+                new Vector2(0f, PanelHeight));
+            Image panelImage = panel.gameObject.AddComponent<Image>();
+            panelImage.color = PanelColor;
+            _statusText = CreateText(
+                panel,
+                "대기",
+                new Vector2(0.72f, 0f),
+                new Vector2(1f, 1f),
+                new Vector2(8f, 12f),
+                new Vector2(-16f, -8f),
+                TextAlignmentOptions.MidlineLeft);
+
+            _input = CreateInput(panel);
+            _input.onSubmit.AddListener(SubmitText);
+            Button executeButton = CreateButton(
+                panel,
+                "Execute Button",
+                "실행",
+                new Vector2(0.46f, 0f),
+                new Vector2(0.59f, 1f),
+                ButtonColor);
+            executeButton.onClick.AddListener(() => SubmitText(_input.text));
+            Button resetButton = CreateButton(
+                panel,
+                "Reset Button",
+                "재시작",
+                new Vector2(0.59f, 0f),
+                new Vector2(0.72f, 1f),
+                ResetButtonColor);
+            resetButton.onClick.AddListener(() => SubmitText("ResetGame()"));
+        }
+
+        TMP_InputField CreateInput(Transform parent)
+        {
+            RectTransform fieldRect = CreateRect(
+                "Command Input",
+                parent,
+                new Vector2(0f, 0f),
+                new Vector2(0.46f, 1f),
+                new Vector2(16f, 16f),
+                new Vector2(-8f, -16f));
+            Image background = fieldRect.gameObject.AddComponent<Image>();
+            background.color = FieldColor;
+            TMP_InputField inputField = fieldRect.gameObject.AddComponent<TMP_InputField>();
+            RectTransform textArea = CreateRect(
+                "Text Area",
+                fieldRect,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(12f, 8f),
+                new Vector2(-12f, -8f));
+            textArea.gameObject.AddComponent<RectMask2D>();
+            TextMeshProUGUI placeholder = CreateText(
+                textArea,
+                "Select(red) Move(Front) Rotate(Left,45)",
+                Vector2.zero,
+                Vector2.one,
+                Vector2.zero,
+                Vector2.zero,
+                TextAlignmentOptions.MidlineLeft);
+            placeholder.color = new Color(0.67f, 0.75f, 0.84f, 1f);
+            placeholder.fontStyle = FontStyles.Italic;
+            TextMeshProUGUI inputText = CreateText(
+                textArea,
+                string.Empty,
+                Vector2.zero,
+                Vector2.one,
+                Vector2.zero,
+                Vector2.zero,
+                TextAlignmentOptions.MidlineLeft);
+            inputField.textViewport = textArea;
+            inputField.textComponent = inputText;
+            inputField.placeholder = placeholder;
+            inputField.lineType = TMP_InputField.LineType.SingleLine;
+            inputField.caretColor = TextColor;
+            return inputField;
+        }
+
+        Button CreateButton(
+            Transform parent,
+            string objectName,
+            string label,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Color color)
+        {
+            RectTransform buttonRect = CreateRect(
+                objectName,
+                parent,
+                anchorMin,
+                anchorMax,
+                new Vector2(8f, 16f),
+                new Vector2(-8f, -16f));
+            Image image = buttonRect.gameObject.AddComponent<Image>();
+            image.color = color;
+            Button button = buttonRect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            CreateText(buttonRect, label, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center);
+            return button;
+        }
+
+        TextMeshProUGUI CreateText(
+            Transform parent,
+            string content,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 offsetMin,
+            Vector2 offsetMax,
+            TextAlignmentOptions alignment)
+        {
+            RectTransform rect = CreateRect("Text", parent, anchorMin, anchorMax, offsetMin, offsetMax);
+            TextMeshProUGUI text = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = _font;
+            text.fontSize = FontSize;
+            text.color = TextColor;
+            text.alignment = alignment;
+            text.text = content;
+            text.raycastTarget = false;
+            text.enableWordWrapping = true;
+            return text;
+        }
+
+        static RectTransform CreateRect(
+            string objectName,
+            Transform parent,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            Vector2 offsetMin,
+            Vector2 offsetMax)
+        {
+            var child = new GameObject(objectName, typeof(RectTransform));
+            RectTransform rect = child.GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+            return rect;
+        }
+    }
+}

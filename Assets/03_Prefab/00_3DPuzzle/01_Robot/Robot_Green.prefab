@@ -56,6 +56,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Robot_Green
       objectReference: {fileID: 0}
+    - target: {fileID: 7755106197757398349, guid: 80bc1adf4a57afa4c954f9d738a7f108, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.5
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
