@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -27,19 +28,28 @@ namespace Puzzle3D
         };
 
         [SerializeField] PuzzleSession _session;
+        [SerializeField] NaturalLanguageInput _language;
 
         TMP_FontAsset _font;
         bool _ownsFont;
         TMP_InputField _input;
         TextMeshProUGUI _statusText;
         TextMeshProUGUI _countText;
+        TextMeshProUGUI _failureText;
+        TextMeshProUGUI _noticeText;
         string _appliedStatus;
+        string _appliedNotice;
 
         void Awake()
         {
             if (_session == null)
             {
                 _session = GetComponent<PuzzleSession>();
+            }
+
+            if (_language == null)
+            {
+                _language = GetComponent<NaturalLanguageInput>();
             }
 
             CreateFont();
@@ -49,16 +59,26 @@ namespace Puzzle3D
 
         void Update()
         {
-            if (_session == null || _countText == null)
+            if (_session == null || _countText == null || _failureText == null || _noticeText == null)
             {
                 return;
             }
 
-            _countText.text = $"명령 {_session.CommandCount}  {_session.ElapsedSeconds:0.0}초\n실패 {_session.FailureCount}";
+            _countText.text = $"명령 {_session.CommandCount}\n{_session.ElapsedSeconds:0.0}초";
+            _failureText.text = $"실패 {_session.FailureCount}\n{_session.Status}";
             if (_session.Status != _appliedStatus)
             {
                 _appliedStatus = _session.Status;
                 _statusText.text = _session.Status;
+            }
+
+            if (_session.Notice != _appliedNotice)
+            {
+                _appliedNotice = _session.Notice;
+                _noticeText.text = _session.Notice;
+                int lines = string.IsNullOrEmpty(_session.Notice) ? 0 : _session.Notice.Split('\n').Length;
+                _noticeText.fontSize = lines > 4 ? 20f : 32f;
+                _noticeText.gameObject.SetActive(lines > 0);
             }
         }
 
@@ -77,11 +97,72 @@ namespace Puzzle3D
                 return;
             }
 
-            _session.SubmitText(text);
-            if (_input != null && GameCommandText.TryParse(text, out _))
+            if (GameCommandText.TryParse(text, out _))
             {
-                _input.SetTextWithoutNotify(string.Empty);
+                _session.SubmitText(text);
+                ClearAndKeepFocus();
+                return;
             }
+
+            if (_language != null && !IsStructuredAttempt(text))
+            {
+                if (_language.Submit(text))
+                {
+                    ClearAndKeepFocus();
+                }
+
+                return;
+            }
+
+            _session.SubmitText(text);
+            ClearAndKeepFocus();
+        }
+
+        void ClearAndKeepFocus()
+        {
+            if (_input == null)
+            {
+                return;
+            }
+
+            _input.SetTextWithoutNotify(string.Empty);
+            FocusInput();
+            StartCoroutine(FocusNextFrame());
+        }
+
+        IEnumerator FocusNextFrame()
+        {
+            yield return null;
+            FocusInput();
+        }
+
+        void FocusInput()
+        {
+            if (_input == null)
+            {
+                return;
+            }
+
+            EventSystem.current?.SetSelectedGameObject(_input.gameObject);
+            _input.ActivateInputField();
+            _input.caretPosition = _input.text.Length;
+        }
+
+        static bool IsStructuredAttempt(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return true;
+            }
+
+            int open = text.IndexOf('(');
+            if (open <= 0)
+            {
+                return false;
+            }
+
+            string name = text.Substring(0, open).Trim();
+            return name == "Select" || name == "Move" || name == "Rotate" || name == "Interact" || name == "ResetGame" || name == "ExitGame";
         }
 
         void CreateFont()
@@ -137,6 +218,24 @@ namespace Puzzle3D
             scaler.referenceResolution = new Vector2(1280f, 720f);
             scaler.matchWidthOrHeight = 0.5f;
 
+            _failureText = CreateText(
+                canvasObject.transform,
+                "실패 0",
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(16f, -96f),
+                new Vector2(320f, -12f),
+                TextAlignmentOptions.TopLeft);
+            _noticeText = CreateText(
+                canvasObject.transform,
+                string.Empty,
+                new Vector2(0.16f, 0.24f),
+                new Vector2(0.84f, 0.92f),
+                Vector2.zero,
+                Vector2.zero,
+                TextAlignmentOptions.Center);
+            _noticeText.fontSize = 32f;
+            _noticeText.gameObject.SetActive(false);
             _countText = CreateText(
                 canvasObject.transform,
                 "명령 0",

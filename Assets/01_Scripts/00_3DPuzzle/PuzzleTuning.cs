@@ -33,6 +33,8 @@ namespace Puzzle3D
         public const float PlatformMoveSeconds = 1f;
         public const float MissileSpeed = 4f;
         public const float OccupancySkin = 1.2f;
+        public const float FailRestartDelay = 2f;
+        public const float ClearAdvanceDelay = 3f;
     }
 
     public enum AcceptedColor

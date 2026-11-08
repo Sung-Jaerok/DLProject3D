@@ -25,7 +25,12 @@ namespace Puzzle3D
         public float ElapsedSeconds { get; private set; }
         public int AttemptGeneration => _attemptGeneration;
         public bool IsRunning => _player != null && _player.IsRunning;
+        public bool IsAcceptingInput { get; private set; } = true;
+        public bool IsClockRunning { get; private set; } = true;
+        public string Notice { get; private set; } = string.Empty;
         public string Status { get; private set; } = "대기";
+
+        public event Action<RobotFailureKind> OutcomeBegan;
 
         void Awake()
         {
@@ -66,7 +71,11 @@ namespace Puzzle3D
 
         void Update()
         {
-            ElapsedSeconds += Time.deltaTime;
+            if (IsClockRunning)
+            {
+                ElapsedSeconds += Time.deltaTime;
+            }
+
             _player?.Tick();
         }
 
@@ -92,6 +101,11 @@ namespace Puzzle3D
 
         public void Submit(IReadOnlyList<GameCommand> commands, bool validSequence)
         {
+            if (!IsAcceptingInput)
+            {
+                return;
+            }
+
             CommandCount++;
             if (!validSequence || commands == null || commands.Count == 0)
             {
@@ -131,10 +145,86 @@ namespace Puzzle3D
             Status = next == null ? "선택 해제" : ColorLabel(color);
         }
 
+        public void AddFailure()
+        {
+            FailureCount++;
+        }
+
+        public void SetStatus(string status)
+        {
+            Status = status ?? string.Empty;
+        }
+
+        public void NoteInput()
+        {
+            if (!IsAcceptingInput)
+            {
+                return;
+            }
+
+            CommandCount++;
+        }
+
+        public void ApplyParsed(IReadOnlyList<GameCommand> commands, bool validSequence, int generation)
+        {
+            if (!IsAcceptingInput || generation != _attemptGeneration)
+            {
+                return;
+            }
+
+            if (!validSequence || commands == null || commands.Count == 0)
+            {
+                Status = "실행 유지";
+                return;
+            }
+
+            _player.Replace(commands);
+            Status = "실행 중";
+        }
+
+        public void SetNotice(string notice)
+        {
+            Notice = notice ?? string.Empty;
+        }
+
+        public bool BeginClear(string notice)
+        {
+            if (_outcomeLatched)
+            {
+                return false;
+            }
+
+            _outcomeLatched = true;
+            IsClockRunning = false;
+            IsAcceptingInput = false;
+            Notice = notice ?? string.Empty;
+            _player.Cancel();
+            Status = "클리어";
+            return true;
+        }
+
+        public void RestartAttempt()
+        {
+            _attemptGeneration++;
+            _outcomeLatched = false;
+            IsAcceptingInput = true;
+            IsClockRunning = true;
+            Notice = string.Empty;
+            _player.Cancel();
+            RestoreWorld();
+            Selected = null;
+            CommandCount = 0;
+            ElapsedSeconds = 0f;
+            Status = "재시작";
+        }
+
         public void ResetFromCommand()
         {
             _attemptGeneration++;
             _outcomeLatched = false;
+            IsAcceptingInput = true;
+            IsClockRunning = true;
+            Notice = string.Empty;
             _player.Cancel();
             RestoreWorld();
             Selected = null;
@@ -188,8 +278,11 @@ namespace Puzzle3D
             }
 
             _outcomeLatched = true;
+            IsClockRunning = false;
+            IsAcceptingInput = false;
             _player.Cancel();
             Status = FailureLabel(kind);
+            OutcomeBegan?.Invoke(kind);
             if (kind == RobotFailureKind.Fall)
             {
                 RobotFell?.Invoke(robot);

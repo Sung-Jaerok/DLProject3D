@@ -287,14 +287,26 @@ namespace Puzzle3D
             _body.linearDamping = 0f;
             _body.angularDamping = 0f;
 
-            if (GetComponent<Collider>() == null)
+            Collider bodyCollider = GetComponent<Collider>();
+            if (bodyCollider == null)
             {
                 CapsuleCollider capsule = gameObject.AddComponent<CapsuleCollider>();
                 capsule.direction = 1;
                 capsule.height = 1f;
                 capsule.radius = 0.3f;
                 capsule.center = new Vector3(0f, 0.5f, 0f);
+                bodyCollider = capsule;
             }
+
+            var slide = new PhysicsMaterial("RobotSlide")
+            {
+                dynamicFriction = 0f,
+                staticFriction = 0f,
+                frictionCombine = PhysicsMaterialCombine.Minimum,
+                bounciness = 0f,
+                bounceCombine = PhysicsMaterialCombine.Minimum
+            };
+            bodyCollider.material = slide;
         }
 
         void StopPlanarVelocity()

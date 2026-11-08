@@ -30,9 +30,9 @@ namespace Puzzle3D
             Alive.Remove(this);
         }
 
-        void Update()
+        void FixedUpdate()
         {
-            transform.position += _direction * (_speed * Time.deltaTime);
+            transform.position += _direction * (_speed * Time.fixedDeltaTime);
             int count = Physics.OverlapSphereNonAlloc(
                 transform.position,
                 0.35f,
