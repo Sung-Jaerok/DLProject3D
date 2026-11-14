@@ -8,9 +8,13 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2771145210067917020, guid: dd0e1b1f318436d44a04c8b87133040f, type: 3}
+      propertyPath: _accepted
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 3105647405628544652, guid: dd0e1b1f318436d44a04c8b87133040f, type: 3}
       propertyPath: m_Name
-      value: Button_Block_Blue
+      value: Goal_Block_Blue
       objectReference: {fileID: 0}
     - target: {fileID: 6375183109071030055, guid: dd0e1b1f318436d44a04c8b87133040f, type: 3}
       propertyPath: m_LocalPosition.x

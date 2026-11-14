@@ -53,11 +53,7 @@ namespace Puzzle3D.Editor
             PlaceFloor(ground, 'G', 2);
             PlaceFloor(ground, 'H', 2);
 
-            GameObject wall = PlacePrefab(BreakableRedPath, walls, "Wall_D2", Cell('D', 2, PuzzleTuning.BlockingWallCenterHeight));
-            BreakableWall breakable = wall.AddComponent<BreakableWall>();
-            SerializedObject serializedWall = new SerializedObject(breakable);
-            serializedWall.FindProperty("_color").enumValueIndex = (int)RobotColor.Red;
-            serializedWall.ApplyModifiedPropertiesWithoutUndo();
+            PlacePrefab(BreakableRedPath, walls, "Wall_D2", Cell('D', 2, PuzzleTuning.BlockingWallCenterHeight));
 
             RobotAgent red = PlaceRobot(RobotRedPath, robots, Cell('A', 6, PuzzleTuning.RobotFootHeight));
             GoalPad goal = PlaceGoal(goals, "Goal_I2", Cell('I', 2, PuzzleTuning.FloorCenterHeight));
@@ -83,6 +79,7 @@ namespace Puzzle3D.Editor
             serializedGoals.ApplyModifiedPropertiesWithoutUndo();
 
             rootObject.AddComponent<NaturalLanguageInput>();
+            WhisperSceneSetup.Attach(rootObject);
             MapFlow flow = rootObject.AddComponent<MapFlow>();
             SerializedObject serializedFlow = new SerializedObject(flow);
             serializedFlow.FindProperty("_session").objectReferenceValue = session;
@@ -124,46 +121,7 @@ namespace Puzzle3D.Editor
         static GoalPad PlaceGoal(Transform parent, string name, Vector3 position)
         {
             GameObject goal = PlacePrefab(GoalRedPath, parent, name, position);
-            ColorOccupancy occupancy = goal.AddComponent<ColorOccupancy>();
-            SerializedObject serializedOccupancy = new SerializedObject(occupancy);
-            serializedOccupancy.FindProperty("_accepted").enumValueIndex = (int)AcceptedColor.Red;
-            serializedOccupancy.FindProperty("_skin").floatValue = PuzzleTuning.OccupancySkin;
-            serializedOccupancy.ApplyModifiedPropertiesWithoutUndo();
-            AddOccupancyVolume(goal);
-            GoalPad pad = goal.AddComponent<GoalPad>();
-            SerializedObject serializedPad = new SerializedObject(pad);
-            serializedPad.FindProperty("_occupancy").objectReferenceValue = occupancy;
-            serializedPad.ApplyModifiedPropertiesWithoutUndo();
-            return pad;
-        }
-
-        static void AddOccupancyVolume(GameObject block)
-        {
-            Renderer[] renderers = block.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0)
-            {
-                return;
-            }
-
-            Bounds bounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++)
-            {
-                bounds.Encapsulate(renderers[i].bounds);
-            }
-
-            var volumeObject = new GameObject("Occupancy");
-            Transform volume = volumeObject.transform;
-            volume.SetParent(block.transform, false);
-            volume.localRotation = Quaternion.identity;
-            Vector3 lossy = block.transform.lossyScale;
-            volume.localScale = new Vector3(
-                1f / Mathf.Max(0.001f, lossy.x),
-                1f / Mathf.Max(0.001f, lossy.y),
-                1f / Mathf.Max(0.001f, lossy.z));
-            volume.position = new Vector3(bounds.center.x, bounds.max.y + 0.55f, bounds.center.z);
-            BoxCollider box = volumeObject.AddComponent<BoxCollider>();
-            box.isTrigger = true;
-            box.size = new Vector3(Mathf.Max(1.4f, bounds.size.x * 0.65f), 1.2f, Mathf.Max(1.4f, bounds.size.z * 0.65f));
+            return goal.GetComponent<GoalPad>();
         }
 
         static Vector3 Cell(char column, int row, float height)
@@ -174,11 +132,7 @@ namespace Puzzle3D.Editor
         static RobotAgent PlaceRobot(string prefabPath, Transform parent, Vector3 position)
         {
             GameObject robotObject = PlacePrefab(prefabPath, parent, "Robot_Red", position);
-            RobotAgent agent = robotObject.AddComponent<RobotAgent>();
-            SerializedObject serializedAgent = new SerializedObject(agent);
-            serializedAgent.FindProperty("_color").enumValueIndex = (int)RobotColor.Red;
-            serializedAgent.ApplyModifiedPropertiesWithoutUndo();
-            return agent;
+            return robotObject.GetComponent<RobotAgent>();
         }
 
         static Transform CreateGroup(Transform parent, string name)

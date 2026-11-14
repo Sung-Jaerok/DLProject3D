@@ -56,7 +56,22 @@ namespace Puzzle3D
 
         public void Rescan()
         {
-            _volumes = GetComponentsInChildren<Collider>(true);
+            Collider[] colliders = GetComponentsInChildren<Collider>(true);
+            var volumes = new List<Collider>(colliders.Length);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                if (IsJudgmentVolume(colliders[i]))
+                {
+                    volumes.Add(colliders[i]);
+                }
+            }
+
+            _volumes = volumes.ToArray();
+        }
+
+        static bool IsJudgmentVolume(Collider volume)
+        {
+            return volume != null && volume.gameObject.name == "Occupancy";
         }
 
         public static void RefreshAll(bool fireEntry)
@@ -120,7 +135,7 @@ namespace Puzzle3D
             for (int volumeIndex = 0; volumeIndex < _volumes.Length; volumeIndex++)
             {
                 Collider volume = _volumes[volumeIndex];
-                if (volume == null || !volume.enabled)
+                if (!IsJudgmentVolume(volume) || !volume.enabled)
                 {
                     continue;
                 }
@@ -170,7 +185,7 @@ namespace Puzzle3D
             Gizmos.color = new Color(0.2f, 0.85f, 1f, 0.9f);
             for (int i = 0; i < volumes.Length; i++)
             {
-                if (volumes[i] == null)
+                if (!IsJudgmentVolume(volumes[i]))
                 {
                     continue;
                 }

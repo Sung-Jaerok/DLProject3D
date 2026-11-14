@@ -8,6 +8,7 @@ namespace Puzzle3D.Editor
     public static class Map02To04SceneBuilder
     {
         const string FloorPath = "Assets/03_Prefab/00_3DPuzzle/00_Wall/Unbreakable_Wall.prefab";
+        const string BridgePath = "Assets/03_Prefab/00_3DPuzzle/00_Wall/Bridge.prefab";
         const string BreakableRedPath = "Assets/03_Prefab/00_3DPuzzle/00_Wall/Breakable_Wall_Red.prefab";
         const string RobotRedPath = "Assets/03_Prefab/00_3DPuzzle/01_Robot/Robot_Red.prefab";
         const string RobotBluePath = "Assets/03_Prefab/00_3DPuzzle/01_Robot/Robot_Blue.prefab";
@@ -96,11 +97,7 @@ namespace Puzzle3D.Editor
             PlaceFloor(ground, 'D', 6);
             PlaceFloor(ground, 'E', 6);
             PlaceFloor(ground, 'G', 6);
-            GameObject wall = PlacePrefab(BreakableRedPath, walls, "Wall_C2", Cell('C', 2, PuzzleTuning.BlockingWallCenterHeight));
-            BreakableWall breakable = wall.AddComponent<BreakableWall>();
-            SerializedObject serializedWall = new SerializedObject(breakable);
-            serializedWall.FindProperty("_color").enumValueIndex = (int)RobotColor.Red;
-            serializedWall.ApplyModifiedPropertiesWithoutUndo();
+            PlacePrefab(BreakableRedPath, walls, "Wall_C2", Cell('C', 2, PuzzleTuning.BlockingWallCenterHeight));
             MotionPlatform bridgeRow2 = PlaceBridge(platforms, "Bridge_F2", 'F', 2);
             MotionPlatform bridgeRow6 = PlaceBridge(platforms, "Bridge_F6", 'F', 6);
             PlaceButton(ButtonRedPath, buttons, "Button_P", 'C', 6, AcceptedColor.Red, bridgeRow2, bridgeRow6);
@@ -164,6 +161,7 @@ namespace Puzzle3D.Editor
             SerializedObject serializedLanguage = new SerializedObject(language);
             serializedLanguage.FindProperty("_session").objectReferenceValue = session;
             serializedLanguage.ApplyModifiedPropertiesWithoutUndo();
+            WhisperSceneSetup.Attach(root.gameObject);
             GoalSet goalSet = root.gameObject.AddComponent<GoalSet>();
             SerializedObject serializedGoals = new SerializedObject(goalSet);
             SerializedProperty goalsProperty = serializedGoals.FindProperty("_goals");
@@ -219,16 +217,11 @@ namespace Puzzle3D.Editor
         static MotionPlatform PlaceBridge(Transform parent, string name, char column, int row)
         {
             GameObject bridge = PlacePrefab(
-                FloorPath,
+                BridgePath,
                 parent,
                 name,
                 Cell(column, row, PuzzleTuning.FloorCenterHeight - BridgeDrop));
-            MotionPlatform motion = bridge.AddComponent<MotionPlatform>();
-            SerializedObject serialized = new SerializedObject(motion);
-            serialized.FindProperty("_heldOffset").vector3Value = new Vector3(0f, BridgeDrop, 0f);
-            serialized.FindProperty("_duration").floatValue = PuzzleTuning.PlatformMoveSeconds;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return motion;
+            return bridge.GetComponent<MotionPlatform>();
         }
 
         static GameObject PlaceButton(
@@ -241,15 +234,8 @@ namespace Puzzle3D.Editor
             params MotionPlatform[] bridges)
         {
             GameObject button = PlacePrefab(path, parent, name, Cell(column, row, PuzzleTuning.FloorCenterHeight));
-            ColorOccupancy occupancy = button.AddComponent<ColorOccupancy>();
-            SerializedObject serializedOccupancy = new SerializedObject(occupancy);
-            serializedOccupancy.FindProperty("_accepted").enumValueIndex = (int)color;
-            serializedOccupancy.FindProperty("_skin").floatValue = PuzzleTuning.OccupancySkin;
-            serializedOccupancy.ApplyModifiedPropertiesWithoutUndo();
-            AddOccupancyVolume(button);
-            PuzzleButton puzzleButton = button.AddComponent<PuzzleButton>();
+            PuzzleButton puzzleButton = button.GetComponent<PuzzleButton>();
             SerializedObject serializedButton = new SerializedObject(puzzleButton);
-            serializedButton.FindProperty("_occupancy").objectReferenceValue = occupancy;
             SerializedProperty held = serializedButton.FindProperty("_heldEffects");
             held.arraySize = bridges.Length;
             for (int i = 0; i < bridges.Length; i++)
@@ -264,46 +250,7 @@ namespace Puzzle3D.Editor
         static GoalPad PlaceGoal(string path, Transform parent, string name, Vector3 position, AcceptedColor color)
         {
             GameObject goal = PlacePrefab(path, parent, name, position);
-            ColorOccupancy occupancy = goal.AddComponent<ColorOccupancy>();
-            SerializedObject serializedOccupancy = new SerializedObject(occupancy);
-            serializedOccupancy.FindProperty("_accepted").enumValueIndex = (int)color;
-            serializedOccupancy.FindProperty("_skin").floatValue = PuzzleTuning.OccupancySkin;
-            serializedOccupancy.ApplyModifiedPropertiesWithoutUndo();
-            AddOccupancyVolume(goal);
-            GoalPad pad = goal.AddComponent<GoalPad>();
-            SerializedObject serializedPad = new SerializedObject(pad);
-            serializedPad.FindProperty("_occupancy").objectReferenceValue = occupancy;
-            serializedPad.ApplyModifiedPropertiesWithoutUndo();
-            return pad;
-        }
-
-        static void AddOccupancyVolume(GameObject block)
-        {
-            Renderer[] renderers = block.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0)
-            {
-                return;
-            }
-
-            Bounds bounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++)
-            {
-                bounds.Encapsulate(renderers[i].bounds);
-            }
-
-            var volumeObject = new GameObject("Occupancy");
-            Transform volume = volumeObject.transform;
-            volume.SetParent(block.transform, false);
-            volume.localRotation = Quaternion.identity;
-            Vector3 lossy = block.transform.lossyScale;
-            volume.localScale = new Vector3(
-                1f / Mathf.Max(0.001f, lossy.x),
-                1f / Mathf.Max(0.001f, lossy.y),
-                1f / Mathf.Max(0.001f, lossy.z));
-            volume.position = new Vector3(bounds.center.x, bounds.max.y + 0.55f, bounds.center.z);
-            BoxCollider box = volumeObject.AddComponent<BoxCollider>();
-            box.isTrigger = true;
-            box.size = new Vector3(1.2f, 1.2f, 1.2f);
+            return goal.GetComponent<GoalPad>();
         }
 
         static void PlaceFloor(Transform parent, char column, int row)
@@ -314,11 +261,7 @@ namespace Puzzle3D.Editor
         static RobotAgent PlaceRobot(string path, Transform parent, string name, RobotColor color, Vector3 position)
         {
             GameObject robotObject = PlacePrefab(path, parent, name, position);
-            RobotAgent agent = robotObject.AddComponent<RobotAgent>();
-            SerializedObject serialized = new SerializedObject(agent);
-            serialized.FindProperty("_color").enumValueIndex = (int)color;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return agent;
+            return robotObject.GetComponent<RobotAgent>();
         }
 
         static Vector3 Cell(char column, int row, float height)

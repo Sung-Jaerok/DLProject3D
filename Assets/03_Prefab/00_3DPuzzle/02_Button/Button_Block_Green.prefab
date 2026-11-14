@@ -8,6 +8,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2184704837682522827, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
+      propertyPath: _accepted
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3105647405628544652, guid: b974fd2611017ab498e15fad6b4c2ee6, type: 3}
       propertyPath: m_Name
       value: Button_Block_Green

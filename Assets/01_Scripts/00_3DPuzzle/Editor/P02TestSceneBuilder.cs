@@ -83,7 +83,7 @@ namespace Puzzle3D.Editor
                 new Vector3(-4f, PuzzleTuning.BlockingWallCenterHeight, 4f),
                 Quaternion.identity,
                 scene);
-            breakable.AddComponent<BreakableWall>();
+            _ = breakable.GetComponent<BreakableWall>();
 
             PuzzleSession session = root.AddComponent<PuzzleSession>();
             SerializedObject serializedSession = new SerializedObject(session);
@@ -123,11 +123,7 @@ namespace Puzzle3D.Editor
         static RobotAgent PlaceRobot(string prefabPath, Transform parent, RobotColor color, Vector3 position, Scene scene)
         {
             GameObject robotObject = PlacePrefab(prefabPath, parent, null, position, Quaternion.identity, scene);
-            RobotAgent agent = robotObject.AddComponent<RobotAgent>();
-            SerializedObject serializedAgent = new SerializedObject(agent);
-            serializedAgent.FindProperty("_color").enumValueIndex = (int)color;
-            serializedAgent.ApplyModifiedPropertiesWithoutUndo();
-            return agent;
+            return robotObject.GetComponent<RobotAgent>();
         }
 
         static GameObject PlacePrefab(

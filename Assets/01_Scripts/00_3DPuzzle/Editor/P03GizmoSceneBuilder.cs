@@ -175,31 +175,13 @@ namespace Puzzle3D.Editor
 
         static GoalPad PlaceGoal(string path, Transform parent, string name, Vector3 position, AcceptedColor color)
         {
-            GameObject goal = PlacePad(path, parent, name, position, color);
-            GoalPad pad = goal.AddComponent<GoalPad>();
-            SerializedObject serialized = new SerializedObject(pad);
-            serialized.FindProperty("_occupancy").objectReferenceValue = goal.GetComponent<ColorOccupancy>();
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return pad;
+            GameObject goal = PlacePrefab(path, parent, name, position);
+            return goal.GetComponent<GoalPad>();
         }
 
         static GameObject PlaceButton(string path, Transform parent, string name, Vector3 position, AcceptedColor color)
         {
-            GameObject button = PlacePad(path, parent, name, position, color);
-            button.AddComponent<PuzzleButton>();
-            return button;
-        }
-
-        static GameObject PlacePad(string path, Transform parent, string name, Vector3 position, AcceptedColor color)
-        {
-            GameObject pad = PlacePrefab(path, parent, name, position);
-            ColorOccupancy occupancy = pad.AddComponent<ColorOccupancy>();
-            SerializedObject serialized = new SerializedObject(occupancy);
-            serialized.FindProperty("_accepted").enumValueIndex = (int)color;
-            serialized.FindProperty("_skin").floatValue = PuzzleTuning.OccupancySkin;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            AddOccupancyVolume(pad);
-            return pad;
+            return PlacePrefab(path, parent, name, position);
         }
 
         static void WireButton(GameObject button, ColorOccupancy occupancy, Object[] entry, Object[] held)
@@ -221,8 +203,8 @@ namespace Puzzle3D.Editor
 
         static MotionPlatform PlacePlatform(Transform parent, string name, Vector3 position, Vector3 offset)
         {
-            GameObject platform = PlacePrefab(FloorPath, parent, name, position);
-            MotionPlatform motion = platform.AddComponent<MotionPlatform>();
+            GameObject platform = PlacePrefab("Assets/03_Prefab/00_3DPuzzle/00_Wall/Bridge.prefab", parent, name, position);
+            MotionPlatform motion = platform.GetComponent<MotionPlatform>();
             SerializedObject serialized = new SerializedObject(motion);
             serialized.FindProperty("_heldOffset").vector3Value = offset;
             serialized.FindProperty("_duration").floatValue = PuzzleTuning.PlatformMoveSeconds;
@@ -296,11 +278,7 @@ namespace Puzzle3D.Editor
         static RobotAgent PlaceRobot(string prefabPath, Transform parent, RobotColor color, Vector3 position)
         {
             GameObject robotObject = PlacePrefab(prefabPath, parent, null, position);
-            RobotAgent agent = robotObject.AddComponent<RobotAgent>();
-            SerializedObject serializedAgent = new SerializedObject(agent);
-            serializedAgent.FindProperty("_color").enumValueIndex = (int)color;
-            serializedAgent.ApplyModifiedPropertiesWithoutUndo();
-            return agent;
+            return robotObject.GetComponent<RobotAgent>();
         }
 
         static GameObject PlacePrefab(string prefabPath, Transform parent, string instanceName, Vector3 position)

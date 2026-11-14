@@ -17,7 +17,10 @@ namespace Puzzle3D
         static readonly Color FieldColor = new Color(0.1f, 0.14f, 0.2f, 1f);
         static readonly Color ButtonColor = new Color(0.12f, 0.42f, 0.68f, 1f);
         static readonly Color ResetButtonColor = new Color(0.55f, 0.24f, 0.16f, 1f);
+        static readonly Color SpeedButtonColor = new Color(0.16f, 0.2f, 0.28f, 1f);
+        static readonly Color SpeedSelectedColor = new Color(0.18f, 0.55f, 0.38f, 1f);
         static readonly Color TextColor = new Color(0.94f, 0.97f, 1f, 1f);
+        static readonly float[] SpeedOptions = { 1f, 2f, 4f, 8f };
         static readonly string[] KoreanFontFamilies =
         {
             "Malgun Gothic",
@@ -30,13 +33,19 @@ namespace Puzzle3D
         [SerializeField] PuzzleSession _session;
         [SerializeField] NaturalLanguageInput _language;
 
+        static readonly Color VoiceListeningColor = new Color(0.18f, 0.55f, 0.38f, 1f);
+
         TMP_FontAsset _font;
         bool _ownsFont;
         TMP_InputField _input;
         TextMeshProUGUI _statusText;
+        TextMeshProUGUI _voiceLabel;
+        Image _voiceImage;
+        WhisperSpeechInput _speech;
         TextMeshProUGUI _countText;
         TextMeshProUGUI _failureText;
         TextMeshProUGUI _noticeText;
+        Image[] _speedImages = System.Array.Empty<Image>();
         string _appliedStatus;
         string _appliedNotice;
 
@@ -50,6 +59,11 @@ namespace Puzzle3D
             if (_language == null)
             {
                 _language = GetComponent<NaturalLanguageInput>();
+            }
+
+            if (_speech == null)
+            {
+                _speech = GetComponent<WhisperSpeechInput>();
             }
 
             CreateFont();
@@ -70,6 +84,19 @@ namespace Puzzle3D
             {
                 _appliedStatus = _session.Status;
                 _statusText.text = _session.Status;
+            }
+
+            if (_speech != null && _voiceLabel != null)
+            {
+                _voiceLabel.text = _speech.PhaseLabel;
+                if (_voiceImage != null)
+                {
+                    _voiceImage.color = _speech.CurrentPhase == WhisperSpeechInput.Phase.Listening
+                        ? VoiceListeningColor
+                        : _speech.CurrentPhase == WhisperSpeechInput.Phase.Failed
+                            ? ResetButtonColor
+                            : ButtonColor;
+                }
             }
 
             if (_session.Notice != _appliedNotice)
@@ -257,11 +284,12 @@ namespace Puzzle3D
             _statusText = CreateText(
                 panel,
                 "대기",
-                new Vector2(0.72f, 0f),
+                new Vector2(0.72f, 0.52f),
                 new Vector2(1f, 1f),
-                new Vector2(8f, 12f),
-                new Vector2(-16f, -8f),
+                new Vector2(8f, 4f),
+                new Vector2(-12f, -6f),
                 TextAlignmentOptions.MidlineLeft);
+            CreateSpeedControls(panel);
 
             _input = CreateInput(panel);
             _input.onSubmit.AddListener(SubmitText);
@@ -281,6 +309,76 @@ namespace Puzzle3D
                 new Vector2(0.72f, 1f),
                 ResetButtonColor);
             resetButton.onClick.AddListener(() => SubmitText("ResetGame()"));
+            CreateVoiceStatus(canvasObject.transform);
+        }
+
+        void CreateVoiceStatus(Transform parent)
+        {
+            RectTransform rect = CreateRect(
+                "Voice Status",
+                parent,
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(-78f, -58f),
+                new Vector2(78f, -12f));
+            _voiceImage = rect.gameObject.AddComponent<Image>();
+            _voiceImage.color = ButtonColor;
+            _voiceImage.raycastTarget = false;
+            _voiceLabel = CreateText(rect, "음성", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center);
+        }
+
+        void CreateSpeedControls(Transform panel)
+        {
+            _speedImages = new Image[SpeedOptions.Length];
+            float width = 0.28f / SpeedOptions.Length;
+            for (int i = 0; i < SpeedOptions.Length; i++)
+            {
+                float speed = SpeedOptions[i];
+                Button button = CreateButton(
+                    panel,
+                    "Speed " + speed.ToString("0"),
+                    speed.ToString("0") + "x",
+                    new Vector2(0.72f + width * i, 0f),
+                    new Vector2(0.72f + width * (i + 1f), 0.52f),
+                    SpeedButtonColor);
+                _speedImages[i] = button.targetGraphic as Image;
+                button.onClick.AddListener(() => SetSpeed(speed));
+            }
+
+            SetSpeed(ClosestSpeed(Time.timeScale));
+        }
+
+        void SetSpeed(float speed)
+        {
+            Time.timeScale = speed;
+            for (int i = 0; i < _speedImages.Length; i++)
+            {
+                if (_speedImages[i] == null)
+                {
+                    continue;
+                }
+
+                _speedImages[i].color = Mathf.Approximately(SpeedOptions[i], speed)
+                    ? SpeedSelectedColor
+                    : SpeedButtonColor;
+            }
+        }
+
+        static float ClosestSpeed(float speed)
+        {
+            float closest = SpeedOptions[0];
+            float bestDistance = Mathf.Abs(speed - closest);
+            for (int i = 1; i < SpeedOptions.Length; i++)
+            {
+                float distance = Mathf.Abs(speed - SpeedOptions[i]);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    closest = SpeedOptions[i];
+                }
+            }
+
+            return closest;
         }
 
         TMP_InputField CreateInput(Transform parent)

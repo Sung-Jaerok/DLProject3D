@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 503170222116477399}
   - component: {fileID: 6207710624797076740}
   - component: {fileID: 4117980433520273328}
+  - component: {fileID: 3154615498287975267}
   m_Layer: 0
   m_Name: Breakable_Wall_Default
   m_TagString: Untagged
@@ -112,3 +113,16 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &3154615498287975267
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5581307868319591076}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 174d82a162b22434c9274128a1d8f6ce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Puzzle3D.BreakableWall
+  _color: 0
