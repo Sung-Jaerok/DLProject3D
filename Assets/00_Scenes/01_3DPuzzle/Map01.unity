@@ -1545,8 +1545,9 @@ MonoBehaviour:
   _microphone: {fileID: 1713068401}
   _language: {fileID: 1713068399}
   _session: {fileID: 1713068396}
-  _listenOnStart: 1
-  _minPeakAmplitude: 0.01
+  _endpointMode: 0
+  _silenceSeconds: 0.8
+  _chunkSeconds: 0.2
 --- !u!114 &1713068401
 MonoBehaviour:
   m_ObjectHideFlags: 0

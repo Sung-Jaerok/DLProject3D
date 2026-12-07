@@ -25,6 +25,7 @@ namespace Puzzle3D
             }
 
             _broken = true;
+            WallBreakBurst.Play(transform.position, _color);
             gameObject.SetActive(false);
         }
 

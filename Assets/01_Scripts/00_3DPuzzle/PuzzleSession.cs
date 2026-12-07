@@ -150,6 +150,17 @@ namespace Puzzle3D
             FailureCount++;
         }
 
+        public void SetClockRunning(bool running)
+        {
+            IsClockRunning = running;
+        }
+
+        public void BeginStageClock()
+        {
+            ElapsedSeconds = 0f;
+            IsClockRunning = true;
+        }
+
         public void SetStatus(string status)
         {
             Status = status ?? string.Empty;

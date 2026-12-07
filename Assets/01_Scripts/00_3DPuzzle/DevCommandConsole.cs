@@ -41,6 +41,8 @@ namespace Puzzle3D
         TextMeshProUGUI _statusText;
         TextMeshProUGUI _voiceLabel;
         Image _voiceImage;
+        TextMeshProUGUI _endpointLabel;
+        Image _endpointImage;
         WhisperSpeechInput _speech;
         TextMeshProUGUI _countText;
         TextMeshProUGUI _failureText;
@@ -48,6 +50,8 @@ namespace Puzzle3D
         Image[] _speedImages = System.Array.Empty<Image>();
         string _appliedStatus;
         string _appliedNotice;
+
+        public bool SuppressOverlay { get; set; }
 
         void Awake()
         {
@@ -97,6 +101,27 @@ namespace Puzzle3D
                             ? ResetButtonColor
                             : ButtonColor;
                 }
+            }
+
+            if (_speech != null && _endpointLabel != null)
+            {
+                _endpointLabel.text = _speech.EndpointModeLabel;
+                if (_endpointImage != null)
+                {
+                    _endpointImage.color = _speech.CurrentEndpointMode == WhisperSpeechInput.EndpointMode.Over
+                        ? VoiceListeningColor
+                        : SpeedButtonColor;
+                }
+            }
+
+            if (SuppressOverlay)
+            {
+                if (_noticeText != null)
+                {
+                    _noticeText.gameObject.SetActive(false);
+                }
+
+                return;
             }
 
             if (_session.Notice != _appliedNotice)
@@ -325,6 +350,36 @@ namespace Puzzle3D
             _voiceImage.color = ButtonColor;
             _voiceImage.raycastTarget = false;
             _voiceLabel = CreateText(rect, "음성", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center);
+
+            RectTransform modeRect = CreateRect(
+                "Endpoint Mode",
+                parent,
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(86f, -58f),
+                new Vector2(250f, -12f));
+            _endpointImage = modeRect.gameObject.AddComponent<Image>();
+            _endpointImage.color = SpeedButtonColor;
+            Button modeButton = modeRect.gameObject.AddComponent<Button>();
+            modeButton.targetGraphic = _endpointImage;
+            _endpointLabel = CreateText(modeRect, "종료:무음", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, TextAlignmentOptions.Center);
+            modeButton.onClick.AddListener(ToggleEndpointMode);
+        }
+
+        void ToggleEndpointMode()
+        {
+            if (_speech == null)
+            {
+                _speech = GetComponent<WhisperSpeechInput>();
+            }
+
+            if (_speech == null)
+            {
+                Debug.LogError("WhisperSpeechInput이 없습니다.");
+                return;
+            }
+
+            _speech.ToggleEndpointMode();
         }
 
         void CreateSpeedControls(Transform panel)
@@ -348,7 +403,7 @@ namespace Puzzle3D
             SetSpeed(ClosestSpeed(Time.timeScale));
         }
 
-        void SetSpeed(float speed)
+        public void SetSpeed(float speed)
         {
             Time.timeScale = speed;
             for (int i = 0; i < _speedImages.Length; i++)

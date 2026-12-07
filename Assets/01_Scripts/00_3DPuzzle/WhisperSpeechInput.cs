@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using RobotAI;
@@ -23,12 +24,19 @@ namespace Puzzle3D
         const string PromptFileName = "whisper_initial_prompt.txt";
         const int MicrophoneFrequency = 16000;
         const long MinimumModelBytes = 400L * 1024L * 1024L;
-        const float SpeechOverNoise = 1.7f;
         const float ReleaseBlend = 0.4f;
-        const float MinimumRms = 0.005f;
-        const float MinimumSpeechSeconds = 0.25f;
+        const float MinimumRms = 0.008f;
+        const float MinimumSpeechSeconds = 0.45f;
         const float LeadPaddingSeconds = 0.1f;
-        const int SpeechChunksNeeded = 2;
+        const int SpeechChunksNeeded = 6;
+        static readonly string[] SilenceHallucinationMarks =
+        {
+            "시청해 주",
+            "시청해주",
+            "다음 영상",
+            "구독",
+            "자막"
+        };
 
         public enum Phase
         {
@@ -39,12 +47,25 @@ namespace Puzzle3D
             Failed
         }
 
+        public enum EndpointMode
+        {
+            Silence,
+            Over
+        }
+
         [SerializeField] WhisperManager _whisper;
         [SerializeField] MicrophoneRecord _microphone;
         [SerializeField] NaturalLanguageInput _language;
         [SerializeField] PuzzleSession _session;
+        [SerializeField] EndpointMode _endpointMode = EndpointMode.Silence;
+        [Tooltip("방 소음 대비 몇 배부터 말로 볼지. 낮추면 작은 소리도 인식하고, 높이면 더 커야 인식한다.")]
+        [SerializeField] float _speechOverNoise = 0.5f;
         [SerializeField] float _silenceSeconds = 0.4f;
         [SerializeField] float _chunkSeconds = 0.05f;
+
+        static readonly Regex OverWordPattern = new Regex(
+            @"(?<![\p{L}\p{N}])(?:오버|over)(?![\p{L}\p{N}])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         string _prompt = string.Empty;
         bool _promptReady;
@@ -63,9 +84,12 @@ namespace Puzzle3D
         double _speechStartTime;
         double _quietSince = -1d;
         int _requestId;
+        string _pendingUtterance = string.Empty;
 
         public Phase CurrentPhase { get; private set; } = Phase.Loading;
         public string PhaseLabel { get; private set; } = "모델";
+        public EndpointMode CurrentEndpointMode => _endpointMode;
+        public string EndpointModeLabel => _endpointMode == EndpointMode.Over ? "종료:오버" : "종료:무음";
 
         void Awake()
         {
@@ -152,9 +176,20 @@ namespace Puzzle3D
         {
             _acceptCallbacks = false;
             _endRequested = false;
+            _pendingUtterance = string.Empty;
             _requestId++;
             Unsubscribe();
             SafeStop();
+        }
+
+        public void ToggleEndpointMode()
+        {
+            _endpointMode = _endpointMode == EndpointMode.Over ? EndpointMode.Silence : EndpointMode.Over;
+            _pendingUtterance = string.Empty;
+            Debug.Log(_endpointMode == EndpointMode.Over
+                ? "음성 종료를 오버로 바꿨습니다. 오버라고 말하면 명령을 실행합니다."
+                : "음성 종료를 무음으로 바꿨습니다. 말이 끊기면 명령을 실행합니다.");
+            _session?.SetNotice(string.Empty);
         }
 
         void ApplySettings()
@@ -324,7 +359,7 @@ namespace Puzzle3D
             float rms = Rms(chunk.Data);
             if (!_heardSpeech && _noiseCalibratedSeconds < 0.3f)
             {
-                bool louderThanRoom = _noiseCalibratedSeconds > 0f && rms > _noiseRms * SpeechOverNoise;
+                bool louderThanRoom = _noiseCalibratedSeconds > 0f && rms > _noiseRms * _speechOverNoise;
                 if (!louderThanRoom)
                 {
                     _noiseRms = _noiseCalibratedSeconds <= 0f ? rms : Mathf.Lerp(_noiseRms, rms, 0.5f);
@@ -340,7 +375,7 @@ namespace Puzzle3D
 
             if (!_heardSpeech)
             {
-                float gate = Mathf.Max(_noiseRms * SpeechOverNoise, MinimumRms);
+                float gate = Mathf.Max(_noiseRms * _speechOverNoise, MinimumRms);
                 if (rms < gate)
                 {
                     _hotChunks = 0;
@@ -393,11 +428,15 @@ namespace Puzzle3D
 
             double spoken = _heardSpeech ? Time.realtimeSinceStartupAsDouble - _speechStartTime : 0d;
             float lead = _leadSeconds;
-            bool speech = _heardSpeech && spoken >= MinimumSpeechSeconds;
+            float peak = _speechRmsPeak;
+            float noise = Mathf.Max(_noiseRms, 0.0001f);
+            bool speech = _heardSpeech && spoken >= MinimumSpeechSeconds && peak >= noise * _speechOverNoise;
             BeginListening();
             if (!speech)
             {
-                Debug.Log(spoken > 0d ? "말이 너무 짧아 건너뜁니다." : "인식할 음성이 없습니다.");
+                Debug.Log(spoken > 0d
+                    ? $"말소리로 보기엔 작거나 짧습니다. {spoken:0.00}초, peak={peak:0.000}, noise={noise:0.000}"
+                    : "인식할 음성이 없습니다.");
                 return;
             }
 
@@ -429,36 +468,15 @@ namespace Puzzle3D
                     return;
                 }
 
-                if (_promptReady && RobotCommandParser.IsPromptEcho(text, _prompt))
+                if (IsIgnoredTranscript(text))
                 {
-                    Debug.Log("프롬프트 에코 — 무시");
+                    Debug.Log($"무음 환각 — 무시: {text}");
                     return;
                 }
 
                 string language = result.Language ?? string.Empty;
                 Debug.Log($"Whisper 인식({language}): {text}");
-                if (_session != null)
-                {
-                    _session.SetNotice(text);
-                }
-
-                if (_language == null)
-                {
-                    Debug.LogError("NaturalLanguageInput이 없어 인식 결과를 전달하지 못했습니다.");
-                    return;
-                }
-
-                try
-                {
-                    if (!_language.Submit(text))
-                    {
-                        Debug.LogWarning("인식 결과를 명령 파서에 전달하지 못했습니다. 입력을 받지 않는 상태이거나 빈 문장입니다.");
-                    }
-                }
-                catch (Exception exception)
-                {
-                    Debug.LogError($"인식 결과 전달 중 예외: {exception.Message}");
-                }
+                DeliverTranscript(text);
             }
             catch (OperationCanceledException)
             {
@@ -484,6 +502,176 @@ namespace Puzzle3D
                     }
                 }
             }
+        }
+
+        bool IsIgnoredTranscript(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < SilenceHallucinationMarks.Length; i++)
+            {
+                if (text.Contains(SilenceHallucinationMarks[i]))
+                {
+                    return true;
+                }
+            }
+
+            if (_promptReady && RobotCommandParser.IsPromptEcho(text, _prompt))
+            {
+                return true;
+            }
+
+            return RepeatsPromptClause(text);
+        }
+
+        bool RepeatsPromptClause(string text)
+        {
+            if (!_promptReady)
+            {
+                return false;
+            }
+
+            string spoken = LettersOnly(text);
+            string[] clauses = _prompt.Split('.', '。');
+            for (int i = 0; i < clauses.Length; i++)
+            {
+                string clause = LettersOnly(clauses[i]);
+                if (clause.Length < 8)
+                {
+                    continue;
+                }
+
+                if (CountOccurrences(spoken, clause) >= 2)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        static int CountOccurrences(string text, string clause)
+        {
+            int count = 0;
+            int start = 0;
+            while (start <= text.Length - clause.Length)
+            {
+                int found = text.IndexOf(clause, start, StringComparison.Ordinal);
+                if (found < 0)
+                {
+                    break;
+                }
+
+                count++;
+                start = found + clause.Length;
+            }
+
+            return count;
+        }
+
+        static string LettersOnly(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var builder = new StringBuilder(text.Length);
+            string normalized = text.Normalize(NormalizationForm.FormC);
+            for (int i = 0; i < normalized.Length; i++)
+            {
+                char character = normalized[i];
+                if (char.IsLetterOrDigit(character))
+                {
+                    builder.Append(character);
+                }
+            }
+
+            return builder.ToString();
+        }
+
+        void DeliverTranscript(string text)
+        {
+            if (_endpointMode == EndpointMode.Silence)
+            {
+                _session?.SetNotice(text);
+                SubmitToParser(text);
+                return;
+            }
+
+            if (!TryRemoveOver(text, out string remainder))
+            {
+                _pendingUtterance = JoinUtterance(_pendingUtterance, text);
+                _session?.SetNotice(_pendingUtterance);
+                Debug.Log($"오버 대기: {_pendingUtterance}");
+                return;
+            }
+
+            string command = JoinUtterance(_pendingUtterance, remainder);
+            _pendingUtterance = string.Empty;
+            if (string.IsNullOrWhiteSpace(command))
+            {
+                Debug.Log("오버만 들려서 넘길 문장이 없습니다.");
+                _session?.SetNotice(string.Empty);
+                return;
+            }
+
+            Debug.Log($"오버 수신. 명령 전달: {command}");
+            _session?.SetNotice(command);
+            SubmitToParser(command);
+        }
+
+        void SubmitToParser(string text)
+        {
+            if (_language == null)
+            {
+                Debug.LogError("NaturalLanguageInput이 없어 인식 결과를 전달하지 못했습니다.");
+                return;
+            }
+
+            try
+            {
+                if (!_language.Submit(text))
+                {
+                    Debug.LogWarning("인식 결과를 명령 파서에 전달하지 못했습니다. 입력을 받지 않는 상태이거나 빈 문장입니다.");
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"인식 결과 전달 중 예외: {exception.Message}");
+            }
+        }
+
+        static bool TryRemoveOver(string text, out string remainder)
+        {
+            string stripped = OverWordPattern.Replace(text, " ");
+            if (string.Equals(stripped, text, StringComparison.Ordinal))
+            {
+                remainder = text;
+                return false;
+            }
+
+            stripped = Regex.Replace(stripped, @"\s+([.!?。])", "$1");
+            remainder = Regex.Replace(stripped, @"\s{2,}", " ").Trim();
+            return true;
+        }
+
+        static string JoinUtterance(string pending, string next)
+        {
+            if (string.IsNullOrWhiteSpace(pending))
+            {
+                return next == null ? string.Empty : next.Trim();
+            }
+
+            if (string.IsNullOrWhiteSpace(next))
+            {
+                return pending.Trim();
+            }
+
+            return pending.Trim() + " " + next.Trim();
         }
 
         static float[] TrimLead(float[] data, int frequency, int channels, float leadSeconds)

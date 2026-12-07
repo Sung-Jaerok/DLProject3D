@@ -23,6 +23,30 @@ namespace Puzzle3D
         Phase _phase = Phase.Playing;
         Coroutine _pending;
 
+        /// <summary>
+        /// Demo Mode가 켜져 있으면 추락 자동 재시작과 클리어 후 다음 씬 로드를 막는다.
+        /// 실패 집계와 클리어 판정은 그대로 둔다.
+        /// </summary>
+        public bool HoldAutomation { get; set; }
+
+        public bool IsCleared => _phase == Phase.Cleared;
+
+        public void ResumePlayingAfterDemoReset()
+        {
+            if (_pending != null)
+            {
+                StopCoroutine(_pending);
+                _pending = null;
+            }
+
+            if (_session != null)
+            {
+                _session.RestartAttempt();
+            }
+
+            _phase = Phase.Playing;
+        }
+
         void Awake()
         {
             if (_session == null)
@@ -67,6 +91,11 @@ namespace Puzzle3D
             _phase = Phase.Failed;
             _session.AddFailure();
             MapProgress.RememberFailure(_mapId, _session.FailureCount);
+            if (HoldAutomation)
+            {
+                return;
+            }
+
             int generation = _session.AttemptGeneration;
             ReplacePending(RestartAfterDelay(generation));
         }
@@ -84,6 +113,11 @@ namespace Puzzle3D
 
             _phase = Phase.Cleared;
             MapProgress.RememberClear(_mapId, commands, time, failures);
+            if (HoldAutomation)
+            {
+                return;
+            }
+
             int generation = _session.AttemptGeneration;
             ReplacePending(AdvanceAfterDelay(generation, notice));
         }
