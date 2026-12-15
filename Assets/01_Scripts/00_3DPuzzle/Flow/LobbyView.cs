@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Puzzle3D
 {
     [DisallowMultipleComponent]
-    public sealed class DemoLobbyView : MonoBehaviour
+    public sealed class LobbyView : MonoBehaviour
     {
         const float TitleSize = 118f;
         const float TagSize = 22f;
@@ -26,17 +26,17 @@ namespace Puzzle3D
 
         public void Build()
         {
-            TMP_FontAsset font = DemoUi.CreateFont(out bool ownsFont);
-            _canvas = DemoUi.CreateCanvas("Voice Link Lobby", 320, transform);
+            TMP_FontAsset font = GameUi.CreateFont(out bool ownsFont);
+            _canvas = GameUi.CreateCanvas("Voice Link Lobby", 320, transform);
             if (ownsFont)
             {
-                _canvas.gameObject.AddComponent<DemoFontOwner>().Font = font;
+                _canvas.gameObject.AddComponent<GameFontOwner>().Font = font;
             }
 
             CreateFrame(_canvas.transform);
             CreateStripes(_canvas.transform);
-            BuildGlyphs(_canvas.transform, font, "VOICE LINK", TitleSize, 18f, FontStyles.Bold, DemoUi.Paper, new Vector2(0f, 150f), _title);
-            BuildGlyphs(_canvas.transform, font, "SPEAK. COMMAND. SOLVE.", 28f, 8f, FontStyles.Normal, DemoUi.Muted, new Vector2(0f, 48f), _tagline);
+            BuildGlyphs(_canvas.transform, font, "VOICE LINK", TitleSize, 18f, FontStyles.Bold, GameUi.Paper, new Vector2(0f, 150f), _title);
+            BuildGlyphs(_canvas.transform, font, "SPEAK. COMMAND. SOLVE.", 28f, 8f, FontStyles.Normal, GameUi.Muted, new Vector2(0f, 48f), _tagline);
             _menuGroups = new CanvasGroup[3];
             CreateMenu(_canvas.transform, font, "새 게임", 0, false);
             CreateMenu(_canvas.transform, font, "이어하기 (8 STAGE)", 1, true);
@@ -66,8 +66,8 @@ namespace Puzzle3D
                 elapsed += Time.unscaledDeltaTime;
                 float pulse = Mathf.Sin(Mathf.Clamp01(elapsed / duration) * Mathf.PI);
                 _continue.localScale = home * (1f + (0.045f * pulse));
-                _continueBar.color = Color.Lerp(DemoUi.BarDim, DemoUi.BarHot, pulse);
-                _continueLabel.color = Color.Lerp(DemoUi.Paper, Color.white, pulse);
+                _continueBar.color = Color.Lerp(GameUi.BarDim, GameUi.BarHot, pulse);
+                _continueLabel.color = Color.Lerp(GameUi.Paper, Color.white, pulse);
                 yield return null;
             }
 
@@ -152,7 +152,7 @@ namespace Puzzle3D
 
         void BuildGlyphs(Transform parent, TMP_FontAsset font, string value, float size, float spacing, FontStyles style, Color color, Vector2 anchored, List<Glyph> into)
         {
-            TextMeshProUGUI measure = DemoUi.CreateText(parent, "Measure", font, size, color, FontStyles.Normal);
+            TextMeshProUGUI measure = GameUi.CreateText(parent, "Measure", font, size, color, FontStyles.Normal);
             measure.fontStyle = style;
             measure.characterSpacing = spacing;
             measure.alignment = TextAlignmentOptions.Center;
@@ -172,7 +172,7 @@ namespace Puzzle3D
                 }
 
                 string letter = value.Substring(character.index, 1);
-                TextMeshProUGUI glyphText = DemoUi.CreateText(parent, "Glyph", font, size, color, style);
+                TextMeshProUGUI glyphText = GameUi.CreateText(parent, "Glyph", font, size, color, style);
                 glyphText.characterSpacing = 0f;
                 glyphText.alignment = TextAlignmentOptions.Center;
                 glyphText.text = letter;
@@ -201,9 +201,9 @@ namespace Puzzle3D
             rect.sizeDelta = new Vector2(520f, 52f);
             rect.anchoredPosition = new Vector2(0f, -36f - (index * 58f));
             Image bar = row.AddComponent<Image>();
-            bar.color = featured ? DemoUi.BarDim : new Color(0.04f, 0.06f, 0.09f, 0.55f);
+            bar.color = featured ? GameUi.BarDim : new Color(0.04f, 0.06f, 0.09f, 0.55f);
             bar.raycastTarget = false;
-            TextMeshProUGUI text = DemoUi.CreateText(row.transform, "Label", font, MenuSize, featured ? DemoUi.Paper : DemoUi.Muted, FontStyles.Normal);
+            TextMeshProUGUI text = GameUi.CreateText(row.transform, "Label", font, MenuSize, featured ? GameUi.Paper : GameUi.Muted, FontStyles.Normal);
             text.alignment = TextAlignmentOptions.Center;
             text.text = label;
             Stretch(text.rectTransform);
@@ -230,7 +230,7 @@ namespace Puzzle3D
             Image image = badge.AddComponent<Image>();
             image.color = new Color(0.1f, 0.16f, 0.18f, 0.82f);
             image.raycastTarget = false;
-            TextMeshProUGUI text = DemoUi.CreateText(badge.transform, "Label", font, 20f, DemoUi.Listen, FontStyles.Normal);
+            TextMeshProUGUI text = GameUi.CreateText(badge.transform, "Label", font, 20f, GameUi.Listen, FontStyles.Normal);
             text.alignment = TextAlignmentOptions.Center;
             text.text = "듣는 중";
             Stretch(text.rectTransform);
@@ -247,7 +247,7 @@ namespace Puzzle3D
 
         static void CreateStripes(Transform parent)
         {
-            Color[] colors = { DemoUi.Red, DemoUi.Green, DemoUi.Blue };
+            Color[] colors = { GameUi.Red, GameUi.Green, GameUi.Blue };
             for (int i = 0; i < colors.Length; i++)
             {
                 var mark = new GameObject("Stripe", typeof(RectTransform));

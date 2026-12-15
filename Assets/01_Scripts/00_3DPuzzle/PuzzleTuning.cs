@@ -1,20 +1,5 @@
 namespace Puzzle3D
 {
-    public enum RobotColor
-    {
-        Red = 0,
-        Green = 1,
-        Blue = 2
-    }
-
-    public enum RelativeDirection
-    {
-        Front = 0,
-        Back = 1,
-        Left = 2,
-        Right = 3
-    }
-
     public static class PuzzleTuning
     {
         public const float CellSize = 2f;

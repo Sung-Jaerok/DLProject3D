@@ -1,0 +1,51 @@
+{
+  "cellSizeMeters": 2,
+  "moveSpeedMetersPerSecond": 2,
+  "rotateDegreesPerSecond": 180,
+  "modelContract": "ONNX Move amount stays seconds. Natural language units are converted only by the rule parser.",
+  "modelCalls": ["Select", "Move", "Rotate", "Interact", "ResetGame", "ExitGame"],
+  "ruleCalls": ["SetSpeed", "Stop", "MoveUntilEdge", "MoveUntilBlocked", "MoveWithAttack", "Wait", "ParallelBegin", "ParallelEnd", "StartGame", "ContinueGame", "Tutorial", "AdvanceStage", "EndTurn", "UndoLast", "ClearQueue"],
+  "modelCall": {
+    "name": "string",
+    "id": "red | green | blue | null",
+    "direction": "Front | Back | Left | Right | null",
+    "amount": "number. Negative means the command default. Fractions are seconds, degrees, or speed."
+  },
+  "gameCommand": {
+    "kind": "string",
+    "color": "red | green | blue",
+    "direction": "Front | Back | Left | Right",
+    "amount": "number",
+    "origin": "Model | Rule | Unspecified"
+  },
+  "commands": [
+    {"name": "Select", "source": "model", "args": ["id"], "amount": null},
+    {"name": "Move", "source": "model", "args": ["direction", "seconds"], "amount": {"min": 0, "max": 30, "default": 1, "unit": "seconds"}},
+    {"name": "Rotate", "source": "model", "args": ["direction", "degrees"], "amount": {"min": 0, "max": 360, "default": 90, "unit": "degrees"}, "note": "Front and Back become IgnoredRotate"},
+    {"name": "Interact", "source": "model", "args": []},
+    {"name": "ResetGame", "source": "model", "args": []},
+    {"name": "ExitGame", "source": "model", "args": []},
+    {"name": "SetSpeed", "source": "rule", "args": ["scale"], "amount": {"min": 0.25, "max": 8, "unit": "timeScale"}},
+    {"name": "Stop", "source": "rule", "args": ["id optional"], "note": "amount 0 stops the selected robot. amount 1 stops Color."},
+    {"name": "MoveUntilEdge", "source": "rule", "args": ["direction"], "amount": {"min": 0, "max": 48, "default": 0, "unit": "maxCells"}},
+    {"name": "MoveUntilBlocked", "source": "rule", "args": ["direction"], "amount": {"min": 0, "max": 48, "default": 0, "unit": "maxCells"}},
+    {"name": "MoveWithAttack", "source": "rule", "args": ["direction", "cells"], "amount": {"minExclusive": 0, "max": 48, "unit": "cells"}},
+    {"name": "Wait", "source": "rule", "args": ["seconds"], "amount": {"min": 0, "max": 30, "unit": "gameSeconds"}},
+    {"name": "ParallelBegin", "source": "rule", "args": []},
+    {"name": "ParallelEnd", "source": "rule", "args": []},
+    {"name": "StartGame", "source": "rule", "args": []},
+    {"name": "ContinueGame", "source": "rule", "args": []},
+    {"name": "Tutorial", "source": "rule", "args": []},
+    {"name": "AdvanceStage", "source": "rule", "args": []},
+    {"name": "EndTurn", "source": "rule", "args": [], "note": "Marks the realtime utterance complete. Does not create turns or stop robots."},
+    {"name": "UndoLast", "source": "rule", "args": [], "note": "Removes the last command that has not started. Does not rewind physics."},
+    {"name": "ClearQueue", "source": "rule", "args": [], "note": "Clears the pending plan and stops current motion."}
+  ],
+  "naturalLanguageMove": {
+    "seconds": "spoken number is Move seconds",
+    "cells": "seconds = cells * cellSize / moveSpeed",
+    "meters": "seconds = meters / moveSpeed",
+    "example": "4 meters, 2 cells, and 2 seconds are all Move 2 seconds at the current tuning, which travels 4 meters"
+  },
+  "parallel": "ParallelBegin opens per-robot queues. Each robot keeps its own order. The group finishes before the next sequential command. One robot does not move two ways at the same instant."
+}

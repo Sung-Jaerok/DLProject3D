@@ -84,5 +84,51 @@ namespace Puzzle3D
 
             _records.Add(new MapRecord(mapId, failures, cleared, commands, seconds));
         }
+
+        public static string ResolveResumeScene(string currentScene)
+        {
+            string[] order =
+            {
+                "Map01", "Map02", "Map03", "Map04", "Map05", "Map06", "Map07", "Map08", "Map09"
+            };
+            MapProgress progress = Ensure();
+            string last = null;
+            bool lastCleared = false;
+            for (int mapIndex = 0; mapIndex < order.Length; mapIndex++)
+            {
+                for (int i = 0; i < progress._records.Count; i++)
+                {
+                    if (progress._records[i].MapId != order[mapIndex])
+                    {
+                        continue;
+                    }
+
+                    last = order[mapIndex];
+                    lastCleared = progress._records[i].Cleared;
+                }
+            }
+
+            if (string.IsNullOrEmpty(last))
+            {
+                return string.IsNullOrEmpty(currentScene) ? order[0] : currentScene;
+            }
+
+            if (!lastCleared)
+            {
+                return last;
+            }
+
+            for (int i = 0; i < order.Length; i++)
+            {
+                if (order[i] != last)
+                {
+                    continue;
+                }
+
+                return i + 1 < order.Length ? order[i + 1] : last;
+            }
+
+            return last;
+        }
     }
 }

@@ -90,6 +90,15 @@ namespace Puzzle3D
         public string PhaseLabel { get; private set; } = "모델";
         public EndpointMode CurrentEndpointMode => _endpointMode;
         public string EndpointModeLabel => _endpointMode == EndpointMode.Over ? "종료:오버" : "종료:무음";
+        public float CurrentLevel { get; private set; }
+
+        public void DiscardPending()
+        {
+            _pendingUtterance = string.Empty;
+            _requestId++;
+            _heardSpeech = false;
+            _endRequested = false;
+        }
 
         void Awake()
         {
@@ -115,6 +124,22 @@ namespace Puzzle3D
             }
 
             ApplySettings();
+            if (!ModelFileIsUsable())
+            {
+                if (_whisper != null)
+                {
+                    var initOnAwake = typeof(WhisperManager).GetField(
+                        "initOnAwake",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    initOnAwake?.SetValue(_whisper, false);
+                    _whisper.enabled = false;
+                }
+
+                _modelGateOpen = false;
+                CurrentPhase = Phase.Failed;
+                PhaseLabel = "음성 실패";
+                _session?.SetNotice("음성 모델 파일이 없습니다");
+            }
         }
 
         void Update()
@@ -154,6 +179,8 @@ namespace Puzzle3D
             {
                 return;
             }
+
+            CurrentLevel = Mathf.MoveTowards(CurrentLevel, 0f, Time.unscaledDeltaTime * 0.8f);
 
             if (_endRequested && _microphone.IsRecording)
             {
@@ -224,6 +251,17 @@ namespace Puzzle3D
             _microphone.vadStop = false;
             _microphone.frequency = MicrophoneFrequency;
             _microphone.chunksLengthSec = Mathf.Max(0.05f, _chunkSeconds);
+        }
+
+        bool ModelFileIsUsable()
+        {
+            string fullPath = Path.Combine(Application.streamingAssetsPath, ModelFileName);
+            if (!File.Exists(fullPath))
+            {
+                return false;
+            }
+
+            return new FileInfo(fullPath).Length >= MinimumModelBytes;
         }
 
         void TrySetModelPath()
@@ -357,6 +395,7 @@ namespace Puzzle3D
             }
 
             float rms = Rms(chunk.Data);
+            CurrentLevel = Mathf.Clamp01(rms / 0.08f);
             if (!_heardSpeech && _noiseCalibratedSeconds < 0.3f)
             {
                 bool louderThanRoom = _noiseCalibratedSeconds > 0f && rms > _noiseRms * _speechOverNoise;

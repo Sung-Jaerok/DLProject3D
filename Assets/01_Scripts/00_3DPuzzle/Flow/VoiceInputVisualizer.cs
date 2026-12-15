@@ -7,7 +7,7 @@ namespace Puzzle3D
     /// 듣는 중 표시. Mirza Beig 파티클 PNG를 파동을 따라 겹쳐 빛 띠로 만든다.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class DemoListenWave : MonoBehaviour
+    public sealed class VoiceInputVisualizer : MonoBehaviour
     {
         const int Points = 160;
         const int Ribbons = 9;
@@ -37,16 +37,22 @@ namespace Puzzle3D
         ParticleSystem.Particle[] _sparkBuffer;
         TextMeshPro _label;
         float _shown;
+        float _level = 0.35f;
+
+        public void SetLevel(float level)
+        {
+            _level = Mathf.Clamp01(level);
+        }
         float _listenTime;
         bool _target;
 
-        public static DemoListenWave Create(Camera camera)
+        public static VoiceInputVisualizer Create(Camera camera)
         {
             var root = new GameObject("Listen Wave");
             root.transform.SetParent(camera.transform, false);
             root.transform.localPosition = new Vector3(0f, -1.05f, 2.45f);
             root.transform.localRotation = Quaternion.identity;
-            DemoListenWave wave = root.AddComponent<DemoListenWave>();
+            VoiceInputVisualizer wave = root.AddComponent<VoiceInputVisualizer>();
             wave.Build();
             root.SetActive(false);
             return wave;
@@ -113,7 +119,7 @@ namespace Puzzle3D
             _sparkles.Play(true);
             _sparkBuffer = new ParticleSystem.Particle[Sparkles];
 
-            TMP_FontAsset font = DemoUi.CreateFont(out bool owns);
+            TMP_FontAsset font = GameUi.CreateFont(out bool owns);
             var captionObject = new GameObject("Caption");
             captionObject.transform.SetParent(transform, false);
             captionObject.transform.localPosition = Vector3.zero;
@@ -121,7 +127,7 @@ namespace Puzzle3D
             captionObject.transform.localScale = Vector3.one * 0.0035f;
             if (owns)
             {
-                captionObject.AddComponent<DemoFontOwner>().Font = font;
+                captionObject.AddComponent<GameFontOwner>().Font = font;
             }
 
             _label = captionObject.AddComponent<TextMeshPro>();
@@ -180,7 +186,7 @@ namespace Puzzle3D
                 float ribbonFade = Mathf.Clamp01(age / RibbonFadeSeconds) * visibility;
                 float phase = ribbon * 0.42f;
                 float tempo = 0.68f + ((ribbon % 4) * 0.07f);
-                float amplitude = 0.17f + ((ribbon % 3) * 0.025f);
+                float amplitude = (0.12f + ((ribbon % 3) * 0.02f)) * Mathf.Lerp(0.45f, 1.8f, _level);
                 var colorKeys = new GradientColorKey[Stops.Length];
                 for (int stop = 0; stop < Stops.Length; stop++)
                 {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -24,28 +25,16 @@ namespace Puzzle3D
         Coroutine _pending;
 
         /// <summary>
-        /// Demo Mode가 켜져 있으면 추락 자동 재시작과 클리어 후 다음 씬 로드를 막는다.
+        /// 켜져 있으면 추락 자동 재시작과 클리어 후 다음 씬 로드를 막는다.
         /// 실패 집계와 클리어 판정은 그대로 둔다.
         /// </summary>
         public bool HoldAutomation { get; set; }
 
         public bool IsCleared => _phase == Phase.Cleared;
+        public string MapId => _mapId;
+        public string NextSceneName => _nextSceneName;
 
-        public void ResumePlayingAfterDemoReset()
-        {
-            if (_pending != null)
-            {
-                StopCoroutine(_pending);
-                _pending = null;
-            }
-
-            if (_session != null)
-            {
-                _session.RestartAttempt();
-            }
-
-            _phase = Phase.Playing;
-        }
+        public event Action StageCleared;
 
         void Awake()
         {
@@ -60,6 +49,7 @@ namespace Puzzle3D
             if (_session != null)
             {
                 _session.OutcomeBegan += HandleOutcome;
+                _session.AttemptRestarted += HandleRestart;
             }
         }
 
@@ -68,6 +58,7 @@ namespace Puzzle3D
             if (_session != null)
             {
                 _session.OutcomeBegan -= HandleOutcome;
+                _session.AttemptRestarted -= HandleRestart;
             }
         }
 
@@ -79,6 +70,41 @@ namespace Puzzle3D
             }
 
             BeginClear();
+        }
+
+        public bool TryAdvanceNow()
+        {
+            if (_phase != Phase.Cleared || _session == null)
+            {
+                return false;
+            }
+
+            if (_pending != null)
+            {
+                StopCoroutine(_pending);
+                _pending = null;
+            }
+
+            if (string.IsNullOrEmpty(_nextSceneName) || !Application.CanStreamedLevelBeLoaded(_nextSceneName))
+            {
+                _session.SetNotice(_session.Notice + "\n다음 맵 없음");
+                _session.SetStatus("다음 맵 없음");
+                return false;
+            }
+
+            SceneManager.LoadScene(_nextSceneName);
+            return true;
+        }
+
+        void HandleRestart()
+        {
+            if (_pending != null)
+            {
+                StopCoroutine(_pending);
+                _pending = null;
+            }
+
+            _phase = Phase.Playing;
         }
 
         void HandleOutcome(RobotFailureKind kind)
@@ -113,6 +139,7 @@ namespace Puzzle3D
 
             _phase = Phase.Cleared;
             MapProgress.RememberClear(_mapId, commands, time, failures);
+            StageCleared?.Invoke();
             if (HoldAutomation)
             {
                 return;

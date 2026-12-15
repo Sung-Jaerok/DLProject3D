@@ -21,7 +21,8 @@ namespace Puzzle3D
         {
             None = 0,
             Move = 1,
-            Rotate = 2
+            Rotate = 2,
+            Guided = 3
         }
 
         Rigidbody _body;
@@ -34,6 +35,10 @@ namespace Puzzle3D
         float _motionRemaining;
         int _motionRunId;
         Vector3 _moveDirection;
+        GuidedMoveMode _guidedMode;
+        float _guidedLimit;
+        float _guidedTraveled;
+        float _bodyRadius = 0.3f;
 
         public event Action<RobotAgent> Fell;
         public event Action<RobotAgent> HitReceived;
@@ -72,6 +77,18 @@ namespace Puzzle3D
             _moveDirection = DirectionBasis.PlanarVector(transform, direction);
         }
 
+        public void BeginGuided(RelativeDirection direction, GuidedMoveMode mode, float cells, int runId)
+        {
+            _motion = MotionKind.Guided;
+            _guidedMode = mode;
+            _motionRunId = runId;
+            _moveDirection = DirectionBasis.PlanarVector(transform, direction);
+            float span = cells <= 0f ? CommandUnits.MaxCells : cells;
+            _guidedLimit = Mathf.Max(PuzzleTuning.CellSize, span * PuzzleTuning.CellSize);
+            _guidedTraveled = 0f;
+            StopPlanarVelocity();
+        }
+
         public void BeginRotate(RelativeDirection direction, float degrees, int runId)
         {
             _motion = MotionKind.Rotate;
@@ -97,6 +114,7 @@ namespace Puzzle3D
 
             _initialPosition = transform.position;
             _initialRotation = transform.rotation;
+            CacheRadius();
         }
 
         void FixedUpdate()
@@ -118,6 +136,10 @@ namespace Puzzle3D
             else if (_motion == MotionKind.Rotate)
             {
                 StepRotate();
+            }
+            else if (_motion == MotionKind.Guided)
+            {
+                StepGuided();
             }
 
             if (_fallen)
@@ -193,6 +215,38 @@ namespace Puzzle3D
             }
         }
 
+        void StepGuided()
+        {
+            float step = _moveSpeed * Time.fixedDeltaTime;
+            float lookAhead = _bodyRadius + step + 0.12f;
+            if (!RobotEnvironmentSensor.HasFloorAhead(transform, _moveDirection, lookAhead))
+            {
+                HaltMotion();
+                return;
+            }
+
+            if (RobotEnvironmentSensor.IsBlocked(transform, _bodyRadius, _moveDirection, step + 0.08f))
+            {
+                if (_guidedMode == GuidedMoveMode.WithAttack && Attack() > 0)
+                {
+                    return;
+                }
+
+                HaltMotion();
+                return;
+            }
+
+            Vector3 velocity = _body.linearVelocity;
+            velocity.x = _moveDirection.x * _moveSpeed;
+            velocity.z = _moveDirection.z * _moveSpeed;
+            _body.linearVelocity = velocity;
+            _guidedTraveled += step;
+            if (_guidedTraveled >= _guidedLimit)
+            {
+                HaltMotion();
+            }
+        }
+
         void StepRotate()
         {
             float step = Mathf.Min(_rotateSpeed * Time.fixedDeltaTime, _motionRemaining);
@@ -214,7 +268,8 @@ namespace Puzzle3D
                 _attackCrossSection * 0.5f,
                 _attackCrossSection * 0.5f,
                 _attackLength * 0.5f);
-            int overlapCount = Physics.OverlapBoxNonAlloc(
+            PhysicsScene physics = gameObject.scene.GetPhysicsScene();
+            int overlapCount = physics.OverlapBox(
                 center,
                 halfExtents,
                 _overlaps,
@@ -307,6 +362,23 @@ namespace Puzzle3D
                 bounceCombine = PhysicsMaterialCombine.Minimum
             };
             bodyCollider.material = slide;
+        }
+
+        void CacheRadius()
+        {
+            Collider bodyCollider = GetComponent<Collider>();
+            CapsuleCollider capsule = bodyCollider as CapsuleCollider;
+            if (capsule != null)
+            {
+                _bodyRadius = Mathf.Max(0.2f, capsule.radius * Mathf.Max(transform.lossyScale.x, transform.lossyScale.z));
+                return;
+            }
+
+            if (bodyCollider != null)
+            {
+                Vector3 extents = bodyCollider.bounds.extents;
+                _bodyRadius = Mathf.Max(0.2f, Mathf.Max(extents.x, extents.z));
+            }
         }
 
         void StopPlanarVelocity()

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Puzzle3D
 {
     [DisallowMultipleComponent]
-    public sealed class DemoHudView : MonoBehaviour
+    public sealed class GameHudView : MonoBehaviour
     {
         const float RevealSeconds = 0.55f;
 
@@ -19,24 +19,22 @@ namespace Puzzle3D
         TextMeshProUGUI _failure;
         TextMeshProUGUI _commands;
         TextMeshProUGUI _time;
+        TextMeshProUGUI _speed;
+        TextMeshProUGUI _voice;
         TextMeshProUGUI _clearRecord;
         TextMeshProUGUI _failRecord;
         RectTransform _stats;
         Vector2 _statsHome;
         bool _gameplayVisible;
-        bool _failurePresented;
-        Coroutine _failureWatch;
-
-        public bool FailurePresented => _failurePresented;
 
         public void Build(PuzzleSession session, DevCommandConsole console)
         {
             _session = session;
-            TMP_FontAsset font = DemoUi.CreateFont(out bool ownsFont);
-            Canvas canvas = DemoUi.CreateCanvas("Voice Link Hud", 280, transform);
+            TMP_FontAsset font = GameUi.CreateFont(out bool ownsFont);
+            Canvas canvas = GameUi.CreateCanvas("Voice Link Hud", 280, transform);
             if (ownsFont)
             {
-                canvas.gameObject.AddComponent<DemoFontOwner>().Font = font;
+                canvas.gameObject.AddComponent<GameFontOwner>().Font = font;
             }
 
             _gameplay = CreateGroup(canvas.transform, "Gameplay");
@@ -68,6 +66,22 @@ namespace Puzzle3D
             _failure.text = "실패 " + _session.FailureCount;
             _commands.text = "명령 " + _session.CommandCount;
             _time.text = _session.ElapsedSeconds.ToString("0.0") + "초";
+            if (_speed != null)
+            {
+                _speed.text = _session.PlaybackSpeed.ToString("0.#") + "배속";
+            }
+
+            if (_voice != null && _voiceStatus != null)
+            {
+                _voice.text = _voiceStatus;
+            }
+        }
+
+        string _voiceStatus = "대기";
+
+        public void SetVoiceStatus(string status)
+        {
+            _voiceStatus = string.IsNullOrEmpty(status) ? "대기" : status;
         }
 
         public void SetListening(bool listening)
@@ -111,30 +125,6 @@ namespace Puzzle3D
             yield return Present(_clearGroup);
         }
 
-        public void ArmFailureWatch(System.Func<bool> hasFallen)
-        {
-            if (_failureWatch != null)
-            {
-                StopCoroutine(_failureWatch);
-            }
-
-            _failurePresented = false;
-            _failureWatch = StartCoroutine(WatchFailure(hasFallen));
-        }
-
-        IEnumerator WatchFailure(System.Func<bool> hasFallen)
-        {
-            while (hasFallen == null || !hasFallen())
-            {
-                yield return null;
-            }
-
-            Debug.Log("[VoiceLinkDemo] 낙하 시점 배속 " + Time.timeScale.ToString("0.#"));
-            yield return ShowFailed();
-            _failurePresented = true;
-            _failureWatch = null;
-        }
-
         public IEnumerator ShowFailed()
         {
             _failRecord.text = "실패 " + _session.FailureCount;
@@ -149,7 +139,6 @@ namespace Puzzle3D
             }
 
             yield return Dismiss(_failGroup);
-            _failurePresented = false;
         }
 
         public IEnumerator ShowEnded()
@@ -202,17 +191,19 @@ namespace Puzzle3D
             RectTransform rect = column.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(1f, 1f);
-            rect.sizeDelta = new Vector2(220f, 108f);
+            rect.sizeDelta = new Vector2(240f, 176f);
             rect.anchoredPosition = new Vector2(-28f, -22f);
             _failure = Line(rect, font, "실패 0", 0f);
             _commands = Line(rect, font, "명령 0", -34f);
             _time = Line(rect, font, "0.0초", -68f);
+            _speed = Line(rect, font, "1배속", -102f);
+            _voice = Line(rect, font, "대기", -136f);
             return rect;
         }
 
         static TextMeshProUGUI Line(RectTransform parent, TMP_FontAsset font, string value, float y)
         {
-            TextMeshProUGUI text = DemoUi.CreateText(parent, "Stat", font, 24f, DemoUi.Paper, FontStyles.Normal);
+            TextMeshProUGUI text = GameUi.CreateText(parent, "Stat", font, 24f, GameUi.Paper, FontStyles.Normal);
             text.alignment = TextAlignmentOptions.MidlineRight;
             text.text = value;
             RectTransform rect = text.rectTransform;
@@ -236,7 +227,7 @@ namespace Puzzle3D
             Image image = badge.AddComponent<Image>();
             image.color = new Color(0.08f, 0.14f, 0.16f, 0.78f);
             image.raycastTarget = false;
-            TextMeshProUGUI text = DemoUi.CreateText(badge.transform, "Label", font, 22f, DemoUi.Listen, FontStyles.Normal);
+            TextMeshProUGUI text = GameUi.CreateText(badge.transform, "Label", font, 22f, GameUi.Listen, FontStyles.Normal);
             text.alignment = TextAlignmentOptions.Center;
             text.text = "듣는 중";
             rect = text.rectTransform;
@@ -249,21 +240,21 @@ namespace Puzzle3D
 
         CanvasGroup CreateClear(Transform parent, TMP_FontAsset font)
         {
-            CanvasGroup group = CreateOverlay(parent, "Clear", font, "STAGE 08 CLEAR", "MISSION COMPLETE", out _clearRecord, DemoUi.Paper);
+            CanvasGroup group = CreateOverlay(parent, "Clear", font, "STAGE CLEAR", "MISSION COMPLETE", out _clearRecord, GameUi.Paper);
             group.gameObject.SetActive(false);
             return group;
         }
 
         CanvasGroup CreateFailed(Transform parent, TMP_FontAsset font)
         {
-            CanvasGroup group = CreateOverlay(parent, "Fail", font, "STAGE FAILED", "MISSION FAILED", out _failRecord, DemoUi.Red);
+            CanvasGroup group = CreateOverlay(parent, "Fail", font, "STAGE FAILED", "MISSION FAILED", out _failRecord, GameUi.Red);
             group.gameObject.SetActive(false);
             return group;
         }
 
         CanvasGroup CreateEnd(Transform parent, TMP_FontAsset font)
         {
-            CanvasGroup group = CreateOverlay(parent, "End", font, "SESSION ENDED", "VOICE LINK", out TextMeshProUGUI thanks, DemoUi.Paper);
+            CanvasGroup group = CreateOverlay(parent, "End", font, "SESSION ENDED", "VOICE LINK", out TextMeshProUGUI thanks, GameUi.Paper);
             thanks.text = "THANK YOU FOR PLAYING";
             group.gameObject.SetActive(false);
             return group;
@@ -279,17 +270,17 @@ namespace Puzzle3D
             Image panel = root.AddComponent<Image>();
             panel.color = new Color(0.04f, 0.06f, 0.09f, 0.72f);
             panel.raycastTarget = false;
-            TextMeshProUGUI heading = DemoUi.CreateText(root.transform, "Title", font, 54f, headingColor, FontStyles.Bold);
+            TextMeshProUGUI heading = GameUi.CreateText(root.transform, "Title", font, 54f, headingColor, FontStyles.Bold);
             heading.alignment = TextAlignmentOptions.Center;
             heading.characterSpacing = 8f;
             heading.text = title;
             Place(heading.rectTransform, 78f);
-            TextMeshProUGUI sub = DemoUi.CreateText(root.transform, "Sub", font, 28f, DemoUi.Paper, FontStyles.Normal);
+            TextMeshProUGUI sub = GameUi.CreateText(root.transform, "Sub", font, 28f, GameUi.Paper, FontStyles.Normal);
             sub.alignment = TextAlignmentOptions.Center;
             sub.characterSpacing = 6f;
             sub.text = subtitle;
             Place(sub.rectTransform, 18f);
-            record = DemoUi.CreateText(root.transform, "Record", font, 22f, DemoUi.Paper, FontStyles.Normal);
+            record = GameUi.CreateText(root.transform, "Record", font, 22f, GameUi.Paper, FontStyles.Normal);
             record.alignment = TextAlignmentOptions.Center;
             record.text = string.Empty;
             Place(record.rectTransform, -48f);
@@ -392,7 +383,7 @@ namespace Puzzle3D
         }
     }
 
-    static class DemoUi
+    static class GameUi
     {
         public static readonly Color Paper = new Color(0.93f, 0.96f, 1f, 1f);
         public static readonly Color Muted = new Color(0.68f, 0.78f, 0.88f, 1f);
@@ -471,7 +462,7 @@ namespace Puzzle3D
         }
     }
 
-    sealed class DemoFontOwner : MonoBehaviour
+    sealed class GameFontOwner : MonoBehaviour
     {
         public TMP_FontAsset Font;
 

@@ -80,7 +80,7 @@ namespace Puzzle3D
 
         public bool Submit(string text)
         {
-            if (_session == null || !_session.IsAcceptingInput || string.IsNullOrWhiteSpace(text))
+            if (_session == null || !_session.CanAcceptTranscript || string.IsNullOrWhiteSpace(text))
             {
                 return false;
             }
@@ -88,8 +88,7 @@ namespace Puzzle3D
             _session.NoteInput();
             if (_loadFailed)
             {
-                _session.SetStatus("모델 로드 실패");
-                _session.SetNotice(_loadError);
+                ApplyTranscript(text, _session.AttemptGeneration, new ModelTranscript { Error = _loadError });
                 return true;
             }
 
@@ -153,7 +152,7 @@ namespace Puzzle3D
                         continue;
                     }
 
-                    _apply = new PendingResult(id, generation, result);
+                    _apply = new PendingResult(id, generation, text, result);
                     _hasApply = true;
                 }
             }
@@ -185,58 +184,74 @@ namespace Puzzle3D
                 _hasApply = false;
             }
 
-            if (pending.Id != latestId || pending.Generation != _session.AttemptGeneration || !_session.IsAcceptingInput)
+            if (pending.Id != latestId || pending.Generation != _session.AttemptGeneration || !_session.CanAcceptTranscript)
             {
                 return;
             }
 
             ParseResult result = pending.Result;
-            if (!string.IsNullOrEmpty(result.error) || result.truncated || result.lowConfidence || result.calls == null || result.calls.Length == 0)
-            {
-                _session.SetStatus(HoldStatus(result));
-                return;
-            }
-
-            if (!RobotCallTranslator.TryConvert(result.calls, out var commands))
-            {
-                _session.SetStatus("실행 유지");
-                return;
-            }
-
-            _session.ApplyParsed(commands, true, pending.Generation);
+            ApplyTranscript(pending.Text, pending.Generation, ToTranscript(result));
         }
 
-        static string HoldStatus(ParseResult result)
+        void ApplyTranscript(string text, int generation, ModelTranscript transcript)
         {
-            if (!string.IsNullOrEmpty(result.error))
+            if (_session == null || generation != _session.AttemptGeneration || !_session.CanAcceptTranscript)
             {
-                return "파싱 실패";
+                return;
             }
 
-            if (result.truncated)
+            HybridParseResult hybrid = HybridCommandParser.Parse(text, transcript);
+            if (!hybrid.Accepted)
             {
-                return "명령 잘림";
+                _session.SetStatus(string.IsNullOrEmpty(hybrid.Status) ? "실행 유지" : hybrid.Status);
+                return;
             }
 
-            if (result.lowConfidence)
+            _session.ApplyParsed(hybrid.Commands, true, generation);
+        }
+
+        static ModelTranscript ToTranscript(ParseResult result)
+        {
+            RobotCall[] source = result.calls ?? Array.Empty<RobotCall>();
+            var calls = new ModelCall[source.Length];
+            for (int i = 0; i < source.Length; i++)
             {
-                return "확신도 낮음";
+                calls[i] = new ModelCall
+                {
+                    Name = source[i].type.ToString(),
+                    Id = source[i].id,
+                    Direction = source[i].dir,
+                    Amount = source[i].amount
+                };
             }
 
-            return "실행 유지";
+            bool usable = string.IsNullOrEmpty(result.error)
+                && !result.truncated
+                && !result.lowConfidence
+                && calls.Length > 0;
+            return new ModelTranscript
+            {
+                Usable = usable,
+                LowConfidence = result.lowConfidence,
+                Truncated = result.truncated,
+                Error = result.error,
+                Calls = calls
+            };
         }
 
         readonly struct PendingResult
         {
-            public PendingResult(int id, int generation, ParseResult result)
+            public PendingResult(int id, int generation, string text, ParseResult result)
             {
                 Id = id;
                 Generation = generation;
+                Text = text ?? string.Empty;
                 Result = result;
             }
 
             public int Id { get; }
             public int Generation { get; }
+            public string Text { get; }
             public ParseResult Result { get; }
         }
     }
